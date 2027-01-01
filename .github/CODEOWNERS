@@ -1,0 +1,7 @@
+# Replace this placeholder with the GitHub team or usernames authorized
+# to review KWITP project submissions before enabling branch protection.
+# Example (update to the real organization/team):
+# /projects/ @YOUR-GITHUB-ORG/kwitp-mentors
+#
+# Until this is configured, assign an authorized KRIVA mentor manually
+# to every project submission PR.
