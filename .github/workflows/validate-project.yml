@@ -1,0 +1,119 @@
+name: Validate project submission
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "projects/**/*.md"
+      - "templates/PROJECT_TEMPLATE.md"
+      - ".github/workflows/validate-project.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate:
+    name: Validate project profile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate changed project profiles
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          base = os.environ["BASE_SHA"]
+          head = os.environ["HEAD_SHA"]
+
+          result = subprocess.run(
+              ["git", "diff", "--name-only", "--diff-filter=ACMRT", f"{base}...{head}"],
+              check=True, capture_output=True, text=True
+          )
+          changed = [Path(p) for p in result.stdout.splitlines()]
+          profiles = [
+              p for p in changed
+              if p.as_posix().startswith("projects/") and p.suffix.lower() == ".md"
+          ]
+
+          if not profiles:
+              print("No project profile changed; nothing to validate.")
+              sys.exit(0)
+
+          allowed_categories = {
+              "ai-agents", "rag-systems", "ai-automation",
+              "machine-learning", "other-ai-projects"
+          }
+          required_headings = [
+              "Project Overview",
+              "Problem Statement",
+              "Proposed Solution",
+              "Tech Stack",
+              "Architecture and Workflow",
+              "Key Features",
+              "Project Links",
+              "Team Members and Contributions",
+              "Submission Checklist",
+          ]
+          errors = []
+
+          for path in profiles:
+              print(f"Checking {path}")
+              parts = path.parts
+
+              if len(parts) != 3 or parts[1] not in allowed_categories:
+                  errors.append(
+                      f"{path}: profile must be directly inside an approved category folder."
+                  )
+                  continue
+
+              if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*\.md", path.name):
+                  errors.append(f"{path}: filename must use lowercase kebab-case.")
+
+              content = path.read_text(encoding="utf-8")
+              for heading in required_headings:
+                  if not re.search(
+                      rf"^##\s+{re.escape(heading)}\s*$",
+                      content, flags=re.MULTILINE | re.IGNORECASE
+                  ):
+                      errors.append(f"{path}: missing required heading '## {heading}'.")
+
+              placeholders = [
+                  "<Project Name>", "<owner>", "<repository>",
+                  "Member 1", "Member 2", "@username"
+              ]
+              for placeholder in placeholders:
+                  if placeholder.lower() in content.lower():
+                      errors.append(
+                          f"{path}: replace template placeholder {placeholder!r}."
+                      )
+
+              if not re.search(r"https?://github\.com/[^\s)]+", content):
+                  errors.append(f"{path}: include a valid-looking GitHub source repository URL.")
+
+          if errors:
+              print("\nValidation failed:")
+              for error in errors:
+                  print(f"::error::{error}")
+              sys.exit(1)
+
+          print(f"Validated {len(profiles)} project profile(s).")
+          print("Reminder: automated validation does not replace mentor review.")
+          PY

@@ -1,0 +1,38 @@
+name: Project submission question
+description: Ask a question about submitting a KWITP project profile.
+title: "[Submission question]: "
+labels: ["submission-question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for general submission questions only. Do not share registration IDs, phone numbers, private email addresses, credentials, or other personal information.
+  - type: input
+    id: project_name
+    attributes:
+      label: Project name
+      placeholder: Your project name, if applicable
+    validations:
+      required: false
+  - type: dropdown
+    id: topic
+    attributes:
+      label: What do you need help with?
+      options:
+        - Choosing a project category
+        - Preparing the project profile
+        - Opening a Pull Request
+        - Automated validation
+        - Mentor review feedback
+        - Updating an existing submission
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Explain the issue without sharing private participant information.
+      placeholder: Describe what you tried and what happened.
+    validations:
+      required: true
